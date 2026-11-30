@@ -97,8 +97,8 @@ CL.default_locations(::Type{QMIdeal}) = ["properties/identifiers.csv", "properti
 
 function QMIdeal(components; 
     userlocations=String[], 
-    reference_state=nothing, 
-    verbose=false, 
+    reference_state=:qm,
+    verbose=false,
     vib_correction=0.95461
 )
 
@@ -114,26 +114,26 @@ function QMIdeal(components;
     ν = SingleParam("ν", _components, [e["Frequencies"] .* (1e2*c₀*vib_correction) for e in entries])
     σ = SingleParam("σ", _components, [e["SymNumber"] for e in entries])
     I = SingleParam("I", _components, [_k ./ e["RotConst"] for e in entries])
-    εₑₗ₀ = SingleParam("εₑₗ₀", _components, [e["SCFEnergy"] * _H2Jmol for e in entries])
+    E₀ = SingleParam("E₀", _components, [e["SCFEnergy"] * _H2Jmol for e in entries])
     ω₀ = SingleParam("ω₀", _components, [e["Multiplicity"] for e in entries])
     Mw = SingleParam("Mw", _components, [_params["Mw"].ismissingvalues[i] ? get_mw(_params["SMILES"].values[i]) : _params["Mw"].values[i] for i in eachindex(_components)])
 
-    params = QMIdealParam(; ν, I, σ, εₑₗ₀, ω₀, reference_state=ReferenceState(), Mw)
+    params = QMIdealParam(; ν, I, σ, E₀, ω₀, reference_state=ReferenceState(), Mw)
     references = String["10.48550/arXiv.2511.19002"]
 
     model = QMIdeal(_components, params, references)
-    CL.set_reference_state!(model, reference_state; verbose)
+    CL.set_reference_state!(model, reference_state === :qm ? nothing : reference_state; verbose)
 
     return model
 end
 
 function CL.a_ideal(model::QMIdeal, V, T, z)
-    (; ν, σ, I, εₑₗ₀, ω₀, Mw) = model.params
+    (; ν, σ, I, E₀, ω₀, Mw) = model.params
     a = zero(V+T+first(z))
     for i ∈ CL.@comps
         ln_q_rot = ln_partition_function_rot(T, σ[i], I[i])
         ln_q_vib = ln_partition_function_vib(T, ν[i])
-        ln_q_elec = -εₑₗ₀[i]/(R*T) + log(ω₀[i])
+        ln_q_elec = -E₀[i]/(R*T) + log(ω₀[i])
         a += CL.xlogx(z[i], N_A*thermal_wavelength³(T, Mw[i]/1000)/V) - z[i]*(ln_q_rot + ln_q_vib + ln_q_elec)
     end
     return a/sum(z) - 1
