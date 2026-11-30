@@ -60,7 +60,7 @@ The molecules are identified in CHAOS by their canonical SMILES, which requires 
 
 ## Energy reference
 
-With the default `reference_state = :qm`, energies are absolute QM energies: `E₀` is the total electronic energy, i.e. relative to separated nuclei and electrons at rest. 
+With the default `reference_state = nothing`, energies are absolute QM energies: `E₀` is the total electronic energy, i.e. relative to separated nuclei and electrons at rest. 
 All components share this zero, so reaction properties follow directly from differences of the model properties, e.g., `ΔᵣH = ∑ᵢνᵢ enthalpy(QMIdeal(compᵢ), p, T)` (stoichiometric coefficients `νᵢ`). 
 This also holds for chemical equilibrium (Gibbs energies) and if `QMIdeal` is used in an equation of state.
 
@@ -97,7 +97,7 @@ CL.default_locations(::Type{QMIdeal}) = ["properties/identifiers.csv", "properti
 
 function QMIdeal(components; 
     userlocations=String[], 
-    reference_state=:qm,
+    reference_state=nothing,
     verbose=false,
     vib_correction=0.95461
 )
@@ -122,7 +122,15 @@ function QMIdeal(components;
     references = String["10.48550/arXiv.2511.19002"]
 
     model = QMIdeal(_components, params, references)
-    CL.set_reference_state!(model, reference_state === :qm ? nothing : reference_state; verbose)
+    CL.set_reference_state!(model, reference_state; verbose)
+    !isnothing(reference_state) && @warn("""
+    Setting a `reference_state` for `QMIdeal` is not recommended!
+    
+    It is generally not required as the QM properties are self-consistent. The energetic
+    reference state in quantum-chemical calculations is defined as free electrons and atomic 
+    cores at an infinite distance from each other. Setting a different reference state 
+    disables the ability to calculate reaction enthalpies.
+    """)
 
     return model
 end
