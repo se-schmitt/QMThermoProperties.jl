@@ -25,6 +25,7 @@ RDKitMinimalLib = "1.2.1"
 SHA = "0.7,1"
 Scratch = "1"
 julia = "1.10"
+p7zip_jll = "17.4"
 
 [extras]
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
