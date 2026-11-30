@@ -94,12 +94,12 @@ A component that is not in CHAOS, or whose QM calculation is flagged as not conv
 ```julia
 QMIdeal(components;
     userlocations = String[],
-    reference_state = nothing,
+    reference_state = :qm,
     verbose = false,
     vib_correction = 0.95461)
 ```
 
-Ideal-gas Helmholtz energy from the molecular partition function in the rigid-rotor / harmonic-oscillator approximation. All molecular data (vibrational frequencies, rotational constants, symmetry numbers, spin multiplicities) come from the QM calculations in CHAOS, so no fitted parameters are involved.
+Ideal-gas Helmholtz energy from the molecular partition function in the rigid-rotor / harmonic-oscillator approximation. All molecular data (vibrational frequencies, rotational constants, symmetry numbers, spin multiplicities, electronic energies) come from the QM calculations in CHAOS, so no fitted parameters are involved.
 
 For a mixture with amounts $n_i$ in volume $V$, the reduced Helmholtz energy is
 
@@ -114,9 +114,19 @@ with the molecular partition functions using
 - **Translation:** molar mass `Mw` (from Clapeyron/RDKit/user, not CHAOS)
 - **Rotation:** rotational constants and symmetry number (linear and nonlinear molecules)
 - **Vibration:** harmonic frequencies, scaled by `vib_correction` (default `0.95461`, see Gond et al. (2025); use `1` for unscaled frequencies)
-- **Electronic:** spin multiplicity of the ground state
+- **Electronic:** spin multiplicity $\omega_{0,i}$ and gas-phase self-consistent field (SCF) energy $E_{0,i}$ of the ground state, $q_{\mathrm{el},i} = \omega_{0,i} \exp(-E_{0,i}/RT)$
 
-The vibrational partition function is referenced to the bottom of the potential well, so the internal energy contains the zero-point energy. The electronic energy itself is not included: absolute energies are relative to the electronic ground state of each molecule, not to the elements. Use a reference state (below) to set a common zero.
+The vibrational partition function is referenced to the bottom of the potential well, so the internal energy contains the zero-point energy and the electronic energy $E_0$.
+
+**Energy reference.** With the default `reference_state = :qm`, energies are absolute QM energies, relative to separated nuclei and electrons at rest. All molecules share this zero, so reaction enthalpies, reaction Gibbs energies and chemical equilibria follow directly from the model:
+
+```julia
+p, T = 1e5, 298.15
+H(c) = enthalpy(QMIdeal(c), p, T)
+ΔrH = 2H("water") - 2H("hydrogen") - H("oxygen")   # 2 H₂ + O₂ → 2 H₂O, J mol⁻¹
+```
+
+The accuracy is that of the underlying DFT calculations (≈ −439 kJ mol⁻¹ vs. −484 kJ mol⁻¹ experimentally for the example above).
 
 ### Usage
 
@@ -138,7 +148,7 @@ PCSAFT("ethanol"; idealmodel = QMIdeal)
 PCSAFT("ethanol"; idealmodel = QMIdeal("ethanol"; vib_correction = 1.0))
 ```
 
-**Reference states.** Any Clapeyron reference state can be applied. Reference states that need a liquid phase (e.g. `:ashrae`, `:nbp`, `:iir`) only make sense on the full equation of state, not on `QMIdeal` alone:
+**Reference states.** Any Clapeyron reference state can be applied. It shifts the energies of every component separately and thereby removes $E_0$, so reaction properties are meaningless afterwards; keep `:qm` for those. Reference states that need a liquid phase (e.g. `:ashrae`, `:nbp`, `:iir`) only make sense on the full equation of state, not on `QMIdeal` alone:
 
 ```julia
 PR("ethanol"; idealmodel = QMIdeal, reference_state = :ashrae)
@@ -153,7 +163,7 @@ QMIdeal("ethanol"; reference_state = ReferenceState(:volume; T0 = 298.15, P0 = 1
 zpe(model, z = [1.0])
 ```
 
-Returns the zero-point energy in J of an ideal gas model for the amounts `z` in mol, computed as $A^\mathrm{ig}(T \to 0)$:
+Returns the zero-point energy in J of a `QMIdeal` model (or an equation of state using it) for the amounts `z` in mol, $\mathrm{ZPE} = \sum_i z_i N_\mathrm{A} \sum_k h\nu_{ik}/2$:
 
 ```julia
 zpe(QMIdeal("water"))                              # J mol⁻¹

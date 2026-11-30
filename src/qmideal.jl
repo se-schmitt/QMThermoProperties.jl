@@ -4,6 +4,7 @@ abstract type QMIdealModel <: IdealModel end
     ν::SingleParam{Vector{TF}}
     σ::SingleParam{TI}
     I::SingleParam{Vector{TF}}
+    E₀::SingleParam{TF}
     ω₀::SingleParam{TI}
     reference_state::ReferenceState
     Mw::SingleParam{TF}
@@ -20,7 +21,7 @@ end
 
     QMIdeal(components;
     userlocations = String[],
-    reference_state = nothing,
+    reference_state = :qm,
     verbose = false,
     vib_correction = 0.95461)
 
@@ -35,6 +36,7 @@ end
 - `ν`: Single Parameter (`Vector{Float64}`) - vibrational frequencies `[s⁻¹]`
 - `σ`: Single Parameter (`Int`) - rotational symmetry number
 - `I`: Single Parameter (`Vector{Float64}`) - principal moments of inertia `[u·Å²]` (one value for linear molecules)
+- `E₀`: Single Parameter (`Float64`) - electronic ground-state energy (gas-phase SCF energy) `[J·mol⁻¹]`
 - `ω₀`: Single Parameter (`Int`) - spin multiplicity of the electronic ground state
 - `Mw`: Single Parameter (`Float64`) - Molecular Weight `[g·mol⁻¹]`
 
@@ -44,16 +46,26 @@ Ideal gas model based on quantum mechanical (QM) data from the CHAOS database [1
 The molecular partition function is evaluated in the rigid-rotor/harmonic-oscillator approximation:
 
 ```
-A/(nRT) = ∑xᵢ(ln(ρxᵢN_AΛᵢ³) - ln(qᵢ,rot) - ln(qᵢ,vib) - ln(ω₀ᵢ)) - 1
+A/(nRT) = ∑xᵢ(ln(ρxᵢN_AΛᵢ³) - ln(qᵢ,rot) - ln(qᵢ,vib) - ln(qᵢ,el)) - 1
 Λᵢ = h/√(2πmᵢk_BT)
-qᵢ,rot = √π/σᵢ (8π²k_BT/h²)^(3/2) √(Iᵢ,₁Iᵢ,₂Iᵢ,₃)    (nonlinear)
-qᵢ,rot = 8π²k_BTIᵢ/(σᵢh²)                          (linear)
+qᵢ,rot = √π/σᵢ (8π²k_BT/h²)^(3/2) √(Iᵢ,₁Iᵢ,₂Iᵢ,₃)   (nonlinear)
+qᵢ,rot = 8π²k_BTIᵢ/(σᵢh²)                           (linear)
 qᵢ,vib = ∏ₖ exp(-hνᵢₖ/2k_BT)/(1-exp(-hνᵢₖ/k_BT))
+qᵢ,el = ω₀ᵢ exp(-E₀ᵢ/RT)
 ```
 
 The harmonic frequencies from CHAOS are scaled by `vib_correction` (default from [1]).
 The zero-point energy is included in the vibrational contribution (see `zpe`).
 The molecules are identified in CHAOS by their canonical SMILES, which requires `RDKitMinimalLib.jl` to be loaded (unless `canonicalsmiles` is given).
+
+## Energy reference
+
+With the default `reference_state = :qm`, energies are absolute QM energies: `E₀` is the total electronic energy, i.e. relative to separated nuclei and electrons at rest. 
+All components share this zero, so reaction properties follow directly from differences of the model properties, e.g., `ΔᵣH = ∑ᵢνᵢ enthalpy(QMIdeal(compᵢ), p, T)` (stoichiometric coefficients `νᵢ`). 
+This also holds for chemical equilibrium (Gibbs energies) and if `QMIdeal` is used in an equation of state.
+
+Any other Clapeyron reference state (e.g. `:nbp`, `:ashrae`, `ReferenceState(:volume; ...)`) shifts the energy of every component separately and thereby removes `E₀`. 
+Reaction properties are then meaningless.
 
 ## Model Construction Examples
 ```julia
@@ -85,8 +97,8 @@ CL.default_locations(::Type{QMIdeal}) = ["properties/identifiers.csv", "properti
 
 function QMIdeal(components; 
     userlocations=String[], 
-    reference_state=nothing, 
-    verbose=false, 
+    reference_state=:qm,
+    verbose=false,
     vib_correction=0.95461
 )
 
@@ -98,28 +110,30 @@ function QMIdeal(components;
     entries = chaos_entries(load_chaos(CHAOS_PATH_ID), _params, length(_components))
 
     _k = h / (8*π^2) * 1e-9 / (dalton * 1e-20)
+    _H2Jmol = 4.3597447222060e-18 * N_A
     ν = SingleParam("ν", _components, [e["Frequencies"] .* (1e2*c₀*vib_correction) for e in entries])
     σ = SingleParam("σ", _components, [e["SymNumber"] for e in entries])
     I = SingleParam("I", _components, [_k ./ e["RotConst"] for e in entries])
+    E₀ = SingleParam("E₀", _components, [e["SCFEnergy"] * _H2Jmol for e in entries])
     ω₀ = SingleParam("ω₀", _components, [e["Multiplicity"] for e in entries])
     Mw = SingleParam("Mw", _components, [_params["Mw"].ismissingvalues[i] ? get_mw(_params["SMILES"].values[i]) : _params["Mw"].values[i] for i in eachindex(_components)])
 
-    params = QMIdealParam(; ν, I, σ, ω₀, reference_state=ReferenceState(), Mw)
+    params = QMIdealParam(; ν, I, σ, E₀, ω₀, reference_state=ReferenceState(), Mw)
     references = String["10.48550/arXiv.2511.19002"]
 
     model = QMIdeal(_components, params, references)
-    CL.set_reference_state!(model, reference_state; verbose)
+    CL.set_reference_state!(model, reference_state === :qm ? nothing : reference_state; verbose)
 
     return model
 end
 
 function CL.a_ideal(model::QMIdeal, V, T, z)
-    (; ν, σ, I, ω₀, Mw) = model.params
+    (; ν, σ, I, E₀, ω₀, Mw) = model.params
     a = zero(V+T+first(z))
     for i ∈ CL.@comps
         ln_q_rot = ln_partition_function_rot(T, σ[i], I[i])
         ln_q_vib = ln_partition_function_vib(T, ν[i])
-        ln_q_elec = log(ω₀[i])
+        ln_q_elec = -E₀[i]/(R*T) + log(ω₀[i])
         a += CL.xlogx(z[i], N_A*thermal_wavelength³(T, Mw[i]/1000)/V) - z[i]*(ln_q_rot + ln_q_vib + ln_q_elec)
     end
     return a/sum(z) - 1

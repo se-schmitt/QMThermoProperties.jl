@@ -34,7 +34,7 @@
 
     @testset "Values" begin
         for (i,model_i) in enumerate(models)
-            @test Clapeyron.VT_helmholtz_energy(model_i, v, T) ≈ a_ref[i] rtol=1e-8
+            @test Clapeyron.VT_helmholtz_energy(model_i, v, T) - model_i.params.E₀[1] ≈ a_ref[i] rtol=1e-8
             @test Clapeyron.VT_pressure(model_i, v, T) ≈ p_ref rtol=1e-8
             @test Clapeyron.VT_entropy(model_i, v, T) ≈ s_ref[i] rtol=1e-8
             @test Clapeyron.VT_isochoric_heat_capacity(model_i, v, T) ≈ cᵥ_ref[i] rtol=1e-8
@@ -47,6 +47,14 @@
         @test Clapeyron.VT_helmholtz_energy(model, 2v, T, 2z) ≈ 2*Clapeyron.VT_helmholtz_energy(model, v, T, z) rtol=1e-12
         @test isfinite(Clapeyron.VT_helmholtz_energy(model, v, T, [0.,1.]))
         @test Clapeyron.VT_entropy(model, v, T, [0.,1.]) ≈ Clapeyron.VT_entropy(QMIdeal("carbon dioxide"), v, T) rtol=1e-12
+    end
+
+    @testset "Reaction enthalpy" begin
+        p, T = 1e5, 298.15
+        H(s, mw) = enthalpy(QMIdeal(s; userlocations=(; canonicalsmiles=[s], Mw=[mw])), p, T)
+        ΔᵣH = 2H("O", 18.015) - 2H("[H][H]", 2.016) - H("O=O", 31.998)
+        @test ΔᵣH ≈ -483.6e3 rtol=0.15
+        @test enthalpy(QMIdeal("water"; reference_state=nothing), p, T) == enthalpy(QMIdeal("water"), p, T)
     end
 
     if !is_win
@@ -68,7 +76,7 @@
                     @test zpe_[i] ≈ zpe(model) rtol=5e-4
                     @test heatcap[i] ≈ isochoric_heat_capacity(model, p, T) / 4.184 rtol=5e-4
                     @test entr[i] ≈ entropy(model, p, T) / 4.184 rtol=5e-4
-                    @test e_therm[i] ≈ internal_energy(model, p, T) / 4184. rtol=5e-4
+                    @test e_therm[i] ≈ (internal_energy(model, p, T) - model.params.E₀[1]) / 4184. rtol=5e-4
                 end
             end
         end

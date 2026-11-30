@@ -198,11 +198,20 @@ end
 
 # (name, section) of the properties kept in the ID, COSMO02 and COSMO10 databases
 const CHAOS_DB_PROPS = (
-    [("MolecularMass","general"), ("not_converged","general"), ("RotConst","structural"),
-     ("SymNumber","structural"), ("Multiplicity","electronic"), ("Frequencies","vibrational")],
-    [("MolecularMass","general"), ("CavArea","solvation"), ("CavVolume","solvation"), ("Sigma_total","solvation")],
-    [("MolecularMass","general"), ("CavArea","solvation"), ("CavVolume","solvation"), ("Fraction_PartSigmas","solvation"),
-     ("Sigma_NHB","solvation"), ("Sigma_OH","solvation"), ("Sigma_OT","solvation")],
+    [   
+        ("MolecularMass","general"), ("not_converged","general"), ("RotConst","structural"),
+        ("SymNumber","structural"), ("Multiplicity","electronic"), ("SCFEnergy", "electronic"), 
+        ("Frequencies","vibrational")
+    ],
+    [
+        ("MolecularMass","general"), ("CavArea","solvation"), ("CavVolume","solvation"), 
+        ("Sigma_total","solvation")
+    ],
+    [
+        ("MolecularMass","general"), ("CavArea","solvation"), ("CavVolume","solvation"), 
+        ("Fraction_PartSigmas","solvation"), ("Sigma_NHB","solvation"), ("Sigma_OH","solvation"), 
+        ("Sigma_OT","solvation")
+    ],
 )
 
 function _save_dict(mol, section, name)
