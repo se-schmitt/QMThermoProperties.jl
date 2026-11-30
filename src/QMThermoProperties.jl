@@ -42,6 +42,7 @@ include("partition_functions.jl")
 include("properties.jl")
 include("cosmosac.jl")
 
-export QMIdeal, COSMOSAC02_CHAOS, COSMOSAC10_CHAOS, zpe, zero_point_energy
+export QMIdeal, COSMOSAC02_CHAOS, COSMOSAC10_CHAOS
+export zpe, zero_point_energy, reaction_property, enthalpy_of_reaction
 
 end
