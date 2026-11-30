@@ -7,12 +7,14 @@ Default units: `[J]`
 Calculates the zero-point energy (ZPE), defined as:
 
 ```julia
-ZPE = A(T → 0) = ∑zᵢN_A∑ₖhνᵢₖ/2
+ZPE = ∑zᵢN_A∑ₖhνᵢₖ/2
 ```
+
+`model` can also be an equation of state with `QMIdeal` as ideal model.
 """
 function zpe(model, z=CL.SA[1.0])
-    ϵ = sqrt(eps(Float64))
-    return helmholtz_energy(model, 1., ϵ, z)
+    ν = CL.idealmodel(model).params.ν
+    return N_A*h/2*sum(z[i]*sum(ν[i]) for i in eachindex(z))
 end
 
 const zero_point_energy = zpe
