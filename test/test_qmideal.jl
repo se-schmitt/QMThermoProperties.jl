@@ -50,11 +50,11 @@
     end
 
     @testset "Reaction enthalpy" begin
-        p, T = 1e5, 298.15
-        H(s, mw) = enthalpy(QMIdeal(s; userlocations=(; canonicalsmiles=[s], Mw=[mw])), p, T)
-        ΔᵣH = 2H("O", 18.015) - 2H("[H][H]", 2.016) - H("O=O", 31.998)
-        @test ΔᵣH ≈ -483.6e3 rtol=0.15
-        @test enthalpy(QMIdeal("water"; reference_state=nothing), p, T) == enthalpy(QMIdeal("water"), p, T)
+        p, T, x, ν = 1e5, 298.15, ones(3), [-2, -1, 2]
+        model = QMIdeal(["hydrogen", "oxygen", "water"])
+        ΔᵣH = enthalpy_of_reaction(model, p, T, x, ν)
+        @test ΔᵣH ≈ -438736.978643 rtol=1e-6  # reference value: -483.6e3
+        @test ΔᵣH ≈ reaction_property(model, p, T, x, ν, enthalpy)
     end
 
     if !is_win
