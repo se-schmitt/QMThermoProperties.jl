@@ -16,8 +16,8 @@ const a0 = 5.29177210545e-11            # Bohr radius
 const CHAOS_URL = "https://zenodo.org/records/18701299/files/CHAOS_v2.zip?download=1"
 
 # Converted databases (~60 MB), built from the raw data with `download_chaos(; raw=true)`
-const CHAOS_DB_URL = "https://github.com/se-schmitt/QMThermoProperties.jl/releases/download/db-v2/CHAOS_v2_databases.zip"
-const CHAOS_DB_SHA256 = "6fff646e9fe76a8470db41e2a45c2c67fd55d45e3ad5a7714750e78af5f6cac7"
+const CHAOS_DB_URL = "https://github.com/se-schmitt/QMThermoProperties.jl/releases/download/db-v3/CHAOS_v2_databases.zip"
+const CHAOS_DB_SHA256 = "6534a3455ce675caf246bcd81ab9a469d48eca7dc55587317949461008c26030"
 
 # Database location (scratch space, filled in `__init__`)
 DB_PATH = ""
